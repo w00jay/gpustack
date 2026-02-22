@@ -69,7 +69,7 @@ class BackendFrameworkFilter(WorkerFilter):
                     return True, []
                 supported_runtime_versions.append(runner_version)
             except Exception:
-                pass
+                logging.exception("Failed to extract runner version information")
 
         return False, supported_runtime_versions
 

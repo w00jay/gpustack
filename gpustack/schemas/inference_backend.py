@@ -1,16 +1,19 @@
 import re
 import shlex
+import logging
+import re
+import shlex
 from datetime import datetime
 from typing import Dict, List, Optional
-
 from gpustack_runtime.deployer.__utils__ import compare_versions
 from pydantic import BaseModel, Field, RootModel
 from sqlalchemy import JSON, Column, Text
 from sqlmodel import SQLModel, Field as SQLField
-
 from gpustack.mixins import BaseModelMixin
 from .common import pydantic_column_type, PaginatedList
 from .models import BackendEnum, BackendSourceEnum
+
+logger = logging.getLogger(__name__)
 
 
 class ContainerEnvConfig(BaseModel):
@@ -108,7 +111,7 @@ class InferenceBackendBase(SQLModel):
         version_configs_dict = self.version_configs.root
         target_version = version or self.default_version
 
-        # 1) Requested/default version exists
+
         if target_version in version_configs_dict:
             return target_version
 
@@ -169,8 +172,7 @@ class InferenceBackendBase(SQLModel):
                     for k, v in version_config.env.items():
                         env_dict[k] = v
             except Exception:
-                # built-in version may not include version config
-                pass
+                logger.debug("Built-in version may not include version config", exc_info=True)
         return env_dict
 
     def replace_command_param(
@@ -212,7 +214,7 @@ class InferenceBackendBase(SQLModel):
             Command with placeholders replaced by their values.
             If a variable is not found in env_dict, the placeholder is left unchanged.
         """
-        # Match valid variable names: start with letter or underscore, followed by alphanumeric or underscore
+
         pattern = r"\{\{([A-Za-z_][A-Za-z0-9_]*)\}\}"
 
         def replace_var(match):
@@ -264,7 +266,7 @@ class InferenceBackendBase(SQLModel):
             # Resolve concrete version and fetch its configuration
             version_config, version = self.get_version_config(version)
         except KeyError:
-            # Version not found or cannot be resolved
+
             return "", ""
 
         if not version_config or not version_config.image_name:

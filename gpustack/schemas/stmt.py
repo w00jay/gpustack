@@ -110,6 +110,9 @@ model_user_after_drop_view_stmt = "DROP VIEW IF EXISTS non_admin_user_models"
 
 
 def model_user_after_create_view_stmt(db_type: str) -> str:
+    allowed_db_types = {"sqlite", "mysql", "postgres", "postgresql"}
+    if db_type not in allowed_db_types:
+        raise ValueError(f"Invalid database type: {db_type}")
     sql_false = '0' if db_type == "sqlite" else 'FALSE'
     pid = (
         "CONCAT(m.id, ':', u.id)"

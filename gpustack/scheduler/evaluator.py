@@ -143,7 +143,7 @@ def make_hashable_key(model: ModelSpec, workers: List[Worker]) -> str:
         },
         sort_keys=True,
     )
-    return hashlib.md5(key_data.encode()).hexdigest()
+    return hashlib.sha256(key_data.encode()).hexdigest()
 
 
 async def evaluate_model_with_cache(

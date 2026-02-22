@@ -62,11 +62,10 @@ def filter_yaml_fields(yaml_data: Dict, filter_keys: List[str]) -> Dict:
                 try:
                     del obj[key]
                 except Exception:
-                    # Silently ignore any deletion issues
-                    pass
+                    logging.exception(f"Failed to delete key '{key}' from object")
                 continue
 
-            # Recurse into nested dicts
+
             val = obj.get(key)
             if isinstance(val, dict):
                 _filter_in_place(val)
@@ -134,7 +133,7 @@ def get_lower_version_runners(
         # Create a new runner with filtered structure
         new_runner = deepcopy(runner)
 
-        # Filter versions in backends
+
         for version in new_runner.versions:
             for backend in version.backends:
                 # Filter backend versions that are <= backend_version
@@ -144,18 +143,18 @@ def get_lower_version_runners(
                     if compare_versions(bv.version, backend_version) <= 0
                 ]
 
-        # Remove backends with no matching versions
+
         for version in new_runner.versions:
             version.backends = [
                 backend for backend in version.backends if backend.versions
             ]
 
-        # Remove versions with no matching backends
+
         new_runner.versions = [
             version for version in new_runner.versions if version.backends
         ]
 
-        # Only add runner if it has matching versions
+
         if new_runner.versions:
             filtered_runners.append(new_runner)
 
@@ -264,7 +263,7 @@ def merge_list_runners(
                 if gpu.vendor == ManufacturerEnum.ASCEND and gpu.arch_family:
                     variant = get_ascend_cann_variant(gpu.arch_family).lower()
 
-                # Add (type, runtime_version, variant) tuple to set
+
                 # Use None for runtime_version if not available
                 query_conditions.add((gpu.type, gpu.runtime_version, variant))
 
@@ -272,19 +271,19 @@ def merge_list_runners(
     merged_version_configs = VersionConfigDict()
     merged_default_version = None
 
-    # Loop through each unique query condition
+
     for idx, (gpu_type, runtime_version, variant) in enumerate(query_conditions):
         # Build kwargs for get_runner_versions_and_configs
         kwargs = {"backend": gpu_type}
         if variant:
             kwargs["backend_variant"] = variant
 
-        # Get runner versions and configs for this condition
+
         runner_versions, version_configs, default_version = (
             get_runner_versions_and_configs(backend_name, runtime_version, **kwargs)
         )
 
-        # For the first condition, use its results as base
+
         if idx == 0:
             # Convert Dict[str, ServiceVersionedRunner] to Dict[str, List[ServiceVersionedRunner]]
             merged_runner_versions = {
@@ -300,7 +299,7 @@ def merge_list_runners(
                 else:
                     merged_runner_versions[version] = [runner]
 
-            # Merge version configs
+
             for version, config in version_configs.root.items():
                 if version not in merged_version_configs.root:
                     # Add new version
@@ -337,7 +336,7 @@ async def list_backend_configs(  # noqa: C901
     else:
         workers = await Worker.all(session)
 
-    # Process all backends from database (includes both built-in and custom backends)
+
     try:
         inference_backends = await InferenceBackend.all(session)
         for backend in inference_backends:
@@ -375,10 +374,10 @@ async def list_backend_configs(  # noqa: C901
                             )
                         )
 
-                # Remove duplicates while preserving order
+
                 versions = deduplicate_versions(versions)
 
-                # Update default version if found from runner
+
                 if default_version and not backend.default_version:
                     backend.default_version = default_version
 
@@ -412,7 +411,7 @@ async def list_backend_configs(  # noqa: C901
 
             items.append(backend_item)
 
-        # Ensure Custom backend is always included even if not in database
+
         custom_backend_item = InferenceBackendListItem(
             backend_name=BackendEnum.CUSTOM,
             default_version=None,
@@ -438,16 +437,16 @@ async def merge_runner_versions_to_db(
     # Get database backends first
     db_result = await InferenceBackend.all(session)
 
-    # Sort by id ascending to ensure consistent ordering
+
     db_result_sorted = sorted(db_result, key=lambda x: x.id if x.id else 0)
 
-    # Create a map of database backends by name for easy lookup
+
     db_backends_map = {
         backend.backend_name: InferenceBackendPublic(**backend.model_dump())
         for backend in db_result_sorted
     }
 
-    # Ensure all BUILT_IN_BACKENDS are included
+
     merged_backends = []
     built_in_backend_names = set()
 
@@ -456,7 +455,7 @@ async def merge_runner_versions_to_db(
             continue
         built_in_backend_names.add(built_in_backend.backend_name)
 
-        # Get versions from list_service_runners using the common function
+
         _, runner_versions, default_version = get_runner_versions_and_configs(
             built_in_backend.backend_name,
             backend_version=None,
@@ -481,7 +480,7 @@ async def merge_runner_versions_to_db(
 
         merged_backends.append(db_backend)
 
-    # Add remaining database backends that are not in BUILT_IN_BACKENDS
+
     for backend_name, db_backend in db_backends_map.items():
         if backend_name not in built_in_backend_names:
             # Migrate versions with built_in_frameworks to built_in_version_configs
@@ -538,7 +537,7 @@ def _generate_framework_index_map(
                     framework_map[config.custom_framework] = []
                 framework_map[config.custom_framework].append(version)
 
-    # Sort versions for each framework
+
     for framework in framework_map:
         framework_map[framework].sort()
 
@@ -617,7 +616,7 @@ async def get_inference_backends(  # noqa: C901
         session, with_deprecated=include_deprecated
     )
 
-    # Get worker GPU information for framework sorting
+
     workers = await Worker.all(session)
     framework_list = set()
     for worker in workers:
@@ -625,7 +624,7 @@ async def get_inference_backends(  # noqa: C901
             for gpu in worker.status.gpu_devices:
                 framework_list.add(gpu.type)
 
-    # Single-pass filtering and transformation pipeline:
+
     # 1. Framework sorting (data transformation)
     # 2. Search filter (early rejection)
     # 3. Community filter (early rejection)
@@ -653,7 +652,7 @@ async def get_inference_backends(  # noqa: C901
 
         backend.built_in_version_configs = sorted_version_configs
 
-        # 2. Apply search filter (early rejection to reduce subsequent processing)
+
         if search:
             lower_search = search.lower()
             if not (
@@ -662,7 +661,7 @@ async def get_inference_backends(  # noqa: C901
             ):
                 continue  # Skip backends that don't match search criteria
 
-        # 3. Apply community filter (early rejection)
+
         if community is True:
             # Using in community_backends catalog
             if backend.backend_source != BackendSourceEnum.COMMUNITY:
@@ -678,7 +677,7 @@ async def get_inference_backends(  # noqa: C901
             ):
                 continue
 
-        # 4. Apply backend_source filter (early rejection)
+
         if backend_source:
             try:
                 source_enum = BackendSourceEnum(backend_source)
@@ -688,7 +687,7 @@ async def get_inference_backends(  # noqa: C901
                 # Invalid backend_source value, log warning but don't filter
                 logger.warning(f"Invalid backend_source value: {backend_source}")
 
-        # 5. Generate framework_index_map (must be last as it depends on processed data)
+
         version_config_dicts = []
         if backend.built_in_version_configs:
             version_config_dicts.append(backend.built_in_version_configs)
@@ -699,10 +698,10 @@ async def get_inference_backends(  # noqa: C901
             version_config_dicts
         )
 
-        # Backend passed all filters, add to result list
+
         filter_backends.append(backend)
 
-    # Apply pagination to merged results
+
     total = len(filter_backends)
     start_idx = (params.page - 1) * params.perPage
     end_idx = start_idx + params.perPage
@@ -715,7 +714,7 @@ async def get_inference_backends(  # noqa: C901
         totalPage=max(math.ceil(total / params.perPage), 1),
     )
 
-    # Create the response with the same structure as the original
+
     return InferenceBackendsPublic(
         items=paginated_backends,
         pagination=pagination,
@@ -789,7 +788,7 @@ async def create_inference_backend(
             message=f"Inference backend with name '{backend_in.backend_name}' already exists",
         )
 
-    # Validate version names for custom backends before creating
+
     validate_custom_suffix(backend_in.backend_name, None)
 
     for version in backend_in.version_configs.root.keys():
@@ -829,13 +828,13 @@ async def update_inference_backend(
     if not backend:
         raise NotFoundException(message=f"Inference backend {id} not found")
 
-    # Check if updating to a name that already exists (excluding current backend)
+
     if backend_in.backend_name != backend.backend_name:
         raise BadRequestException(
             message="The name of inference-backend can not be modified",
         )
 
-    # Validate that built-in backends cannot have default_version set
+
     if is_built_in_backend(backend.backend_name) and backend_in.default_version:
         raise BadRequestException(
             message=f"Built-in backend '{backend.backend_name}' cannot have default_version set. Default version is managed automatically.",
@@ -860,7 +859,7 @@ async def update_inference_backend(
                     message=f"Cannot remove version name '{version}' of backend '{backend.backend_name}' because it is currently being used by the following models: {', '.join(model_names)}",
                 )
 
-    # Validate version names for custom backends before updating
+
     if backend.backend_source == BackendSourceEnum.CUSTOM or (
         backend.backend_source is None and not backend.is_built_in
     ):
@@ -920,7 +919,7 @@ async def delete_inference_backend(session: SessionDep, id: int):
     ):
         raise BadRequestException(message="Cannot delete built-in or community backend")
 
-    # Check if the backend is being used by any models
+
     is_in_use, model_names = await check_backend_in_use(session, backend.backend_name)
     if is_in_use:
         raise BadRequestException(
@@ -966,14 +965,14 @@ async def create_inference_backend_from_yaml(
         if not yaml_content:
             raise BadRequestException(message="Missing 'content' field in request body")
 
-        # Parse YAML content
+
         req_yaml_data = yaml.safe_load(yaml_content)
 
-        # Validate required fields
+
         if not req_yaml_data.get("backend_name"):
             raise BadRequestException(message="backend_name is required in YAML")
 
-        # Check if backend name duplicates with built-in backends (case-insensitive)
+
         if is_built_in_backend(req_yaml_data["backend_name"]):
             raise BadRequestException(
                 message=(
@@ -983,7 +982,7 @@ async def create_inference_backend_from_yaml(
         req_yaml_data["backend_source"] = BackendSourceEnum.CUSTOM
         req_yaml_data["enabled"] = True
 
-        # Check if backend with same name already exists
+
         existing = await InferenceBackend.one_by_field(
             session, "backend_name", req_yaml_data["backend_name"]
         )
@@ -1006,7 +1005,7 @@ async def create_inference_backend_from_yaml(
         ]
         yaml_data = {k: req_yaml_data[k] for k in allowed_keys if k in req_yaml_data}
 
-        # Convert version_configs to VersionConfigDict if present
+
         if 'version_configs' in yaml_data and yaml_data['version_configs']:
             version_configs_dict = {}
             for version, config in yaml_data['version_configs'].items():
@@ -1015,10 +1014,10 @@ async def create_inference_backend_from_yaml(
                 version_configs_dict[version] = VersionConfig(**config)
             yaml_data['version_configs'] = VersionConfigDict(root=version_configs_dict)
 
-        # Validate version names for custom backends
+
         validate_custom_suffix(yaml_data['backend_name'], None)
 
-        # Create the backend
+
         backend = InferenceBackend(**yaml_data)
         backend = await InferenceBackend.create(session, backend)
 
@@ -1057,14 +1056,14 @@ async def update_inference_backend_from_yaml(  # noqa: C901
         if not yaml_content:
             raise BadRequestException(message="Missing 'content' field in request body")
 
-        # Parse YAML content
+
         req_yaml_data = yaml.safe_load(yaml_content)
 
-        # Validate required fields
+
         if not req_yaml_data.get("backend_name"):
             raise BadRequestException(message="backend_name is required in YAML")
 
-        # Check if updating to a name that already exists (excluding current backend)
+
         if req_yaml_data["backend_name"] != backend.backend_name:
             raise BadRequestException(
                 message="The name of inference-backend can not be modified",
@@ -1086,17 +1085,17 @@ async def update_inference_backend_from_yaml(  # noqa: C901
 
         yaml_data = {k: req_yaml_data[k] for k in allowed_keys if k in req_yaml_data}
 
-        # Process version_configs if present
+
         yaml_data['version_configs'] = _process_version_configs(
             yaml_data.get('version_configs')
         )
 
-        # Check if any versions are being removed and validate they're not in use
+
         await _validate_version_removal(
             session, backend, yaml_data.get('version_configs')
         )
 
-        # Validate version names based on backend source
+
         if backend.backend_source == BackendSourceEnum.CUSTOM or (
             backend.backend_source is None and not backend.is_built_in
         ):
@@ -1104,16 +1103,16 @@ async def update_inference_backend_from_yaml(  # noqa: C901
         else:
             validate_custom_suffix(None, yaml_data.get('version_configs'))
 
-        # Clear built_in_frameworks for all versions in yaml_data
+
         _clear_built_in_frameworks(yaml_data.get('version_configs'))
 
-        # Merge built-in versions for COMMUNITY backends
+
         if backend.backend_source == BackendSourceEnum.COMMUNITY:
             yaml_data['version_configs'] = _merge_community_versions(
                 backend, yaml_data.get('version_configs')
             )
 
-        # Update the backend from YAML data (after normalization)
+
         await backend.update(session, yaml_data)
 
         return backend
@@ -1159,15 +1158,15 @@ async def _validate_version_removal(
     if backend.version_configs and backend.version_configs.root:
         current_versions = backend.version_configs.root
 
-    # Get new versions (empty dict if none)
+
     new_versions = {}
     if new_version_configs and new_version_configs.root:
         new_versions = new_version_configs.root
 
-    # Find removed versions
+
     removed_versions = set(current_versions.keys()) - set(new_versions.keys())
 
-    # Check if removed versions are in use
+
     for version in removed_versions:
         is_in_use, model_names = await check_backend_in_use(
             session, backend.backend_name, version
@@ -1211,7 +1210,7 @@ def _merge_community_versions(
     if not new_version_configs or not new_version_configs.root:
         return VersionConfigDict(root=built_in_versions)
 
-    # Merge: built-in versions + new versions (new versions take precedence)
+
     built_in_versions.update(new_version_configs.root or {})
     new_version_configs.root = built_in_versions
     return new_version_configs
@@ -1235,14 +1234,14 @@ def validate_custom_suffix(
             message=f"Custom backend name '{backend_name}' must end with '-custom'",
         )
 
-    # Validate version names
+
     if version_configs and version_configs.root:
         for version, config in version_configs.root.items():
             # Skip predefined versions (built_in_frameworks has value)
             if config.built_in_frameworks:
                 continue
 
-            # User-defined versions must have -custom suffix
+
             if not isinstance(version, str) or not version.endswith("-custom"):
                 raise BadRequestException(
                     message=f"Custom backend version '{version}' must end with '-custom'",

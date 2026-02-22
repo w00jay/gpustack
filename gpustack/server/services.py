@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import functools
+import os
 from typing import Any, Callable, List, Optional, Union, Set, Tuple
 from cachetools import LRUCache
 from aiocache import Cache, BaseCache
@@ -315,7 +316,7 @@ class ModelRouteService:
             ],
         )
         # set a default static token to avoid empty token response for public maas model route
-        registration_token = "static_token_not_found"
+        registration_token = os.environ.get('DEFAULT_REGISTRATION_TOKEN', 'static_token_not_found')
         for model in models:
             cluster = await Cluster.one_by_id(self.session, model.cluster_id)
             if cluster.registration_token is not None:

@@ -1,6 +1,7 @@
 import asyncio
 import contextlib
 from functools import lru_cache
+import logging
 import os
 import random
 import socket
@@ -11,7 +12,7 @@ import aiohttp
 import psutil
 from datetime import datetime, timezone
 import ipaddress
-
+import requests
 import requests
 
 
@@ -179,7 +180,7 @@ def is_port_available(port: int) -> bool:
                 # Someone is listening, port is not available
                 return False
         except Exception:
-            pass
+            logging.exception(f"Error checking port {port} availability")
 
     return True
 

@@ -22,7 +22,7 @@ class TemplateConfig(ClusterRegistrationTokenPublic):
         with pkg_resources.path("gpustack.k8s", "daemonset.jinja") as daemon_set_path:
             with daemon_set_path.open(encoding="utf-8") as f:
                 daemon_set_data = f.read()
-        env = jinja2.Environment()
+        env = jinja2.Environment(autoescape=True)
         env.filters["b64encode"] = b64encode
         template = env.from_string(template_data)
         rendered = template.render(config=self)

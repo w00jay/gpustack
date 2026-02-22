@@ -686,7 +686,9 @@ async def evaluate_pretrained_config(
         if is_image_category:
             return True
     except Exception:
-        pass
+        logging.exception(
+            f"Failed to evaluate model {model.name or model.readable_source} as diffusion model"
+        )
     # 2) Check overrided architectures if specified in backend parameters.
     architectures = get_vllm_override_architectures(model)
     if not architectures:
@@ -787,13 +789,13 @@ def should_skip_architecture_check(model: Model) -> bool:
         or not is_built_in_backend(model.backend)
         or model.backend_version
     ):
-        # New model architectures may be added with custom backend/version.
+
         return True
 
     if model.backend_parameters and find_parameter(
         model.backend_parameters, ["tokenizer-mode"]
     ):
-        # Models like Pixtral may not provide compatible config but still work with custom parameters.
+
         return True
 
     return False

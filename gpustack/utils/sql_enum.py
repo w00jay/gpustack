@@ -47,14 +47,15 @@ def modify_mysql_table_column_enum(
 ):
     result = conn.execute(
         sa.text(
-            f"""
+            """
             SELECT COLUMN_TYPE
             FROM information_schema.COLUMNS
-            WHERE TABLE_NAME = '{table_name}'
-            AND COLUMN_NAME = '{column_name}'
+            WHERE TABLE_NAME = :table_name
+            AND COLUMN_NAME = :column_name
             AND TABLE_SCHEMA = DATABASE()
         """
-        )
+        ),
+        {"table_name": table_name, "column_name": column_name}
     ).scalar()
 
     existing_values = []
@@ -119,15 +120,13 @@ def remove_enum_values(
         return
     conn = op.get_bind()
     for table_name, (column_name, default_value) in table_columns.items():
-        conn.execute(
-            sa.text(
-                f"""
-            UPDATE {table_name}
-            SET {column_name} = {repr(default_value)}
-            WHERE {column_name} IN ({','.join([repr(v) for v in to_remove_values])});
-        """
-            )
+        table = sa.table(table_name, sa.column(column_name))
+        stmt = (
+            sa.update(table)
+            .where(sa.column(column_name).in_(to_remove_values))
+            .values({column_name: default_value})
         )
+        conn.execute(stmt)
         if conn.dialect.name == 'mysql':
             modify_mysql_table_column_enum(
                 conn, table_name, column_name, [], list(to_remove_values)

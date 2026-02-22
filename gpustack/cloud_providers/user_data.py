@@ -98,7 +98,7 @@ class UserDataTemplate:
         self.setup_driver = None
         self.distribution = None
         self.secret_configs = secret_configs
-        template = jinja2.Environment().from_string(default_user_data_template_jinja)
+        template = jinja2.Environment(autoescape=True).from_string(default_user_data_template_jinja)
         self._data = yaml.safe_load(
             template.render(
                 server_url=self.server_url,

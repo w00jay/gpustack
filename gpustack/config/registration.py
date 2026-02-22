@@ -10,8 +10,8 @@ from gpustack.security import API_KEY_PREFIX
 from gpustack.utils.uuid import get_legacy_uuid, get_system_uuid
 from gpustack.utils.network import check_registry_reachable
 
-registration_token_filename = "token"
-worker_token_filename = "worker_token"
+registration_token_filename = os.environ.get('REGISTRATION_TOKEN_FILENAME', 'token')
+worker_token_filename = os.environ.get('WORKER_TOKEN_FILENAME', 'worker_token')
 
 
 def read_token(data_dir: str, filename) -> Optional[str]:

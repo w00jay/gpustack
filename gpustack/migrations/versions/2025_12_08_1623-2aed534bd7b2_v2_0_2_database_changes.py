@@ -64,6 +64,8 @@ def upgrade() -> None:
         
     source_affect_tables = ["model_instances", "model_files", "models"]
     for table in source_affect_tables:
+        if table not in ["model_instances", "model_files", "models"]:
+            raise ValueError(f"Invalid table name: {table}")
         op.execute(sa.text(f"""
             DELETE FROM {table}
             WHERE source = :removed_source

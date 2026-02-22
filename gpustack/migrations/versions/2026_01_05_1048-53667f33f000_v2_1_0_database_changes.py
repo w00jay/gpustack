@@ -7,18 +7,19 @@ Create Date: 2026-01-05 10:48:18.831340
 """
 from datetime import datetime, timezone
 from typing import Sequence, Union
-
+from datetime import datetime, timezone
+from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 import sqlmodel
 import json
 import hashlib
-
 import gpustack
 from sqlalchemy.dialects import postgresql
 from gpustack.migrations.utils import table_exists
 import gpustack.utils.sql_enum as sql_enum
 from gpustack.schemas.stmt import model_user_after_drop_view_stmt
+import logging
 
 # revision identifiers, used by Alembic.
 revision: str = '53667f33f000'
@@ -428,7 +429,7 @@ def public_maas_integration_downgrade():
         # Drop targetstateenum type
         sa.Enum(name='targetstateenum').drop(op.get_bind(), checkfirst=True)
     except Exception:
-        pass
+        logging.exception("Failed to drop targetstateenum type")
     # Drop model_providers table
     op.drop_table('model_providers', if_exists=True)
 

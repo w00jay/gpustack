@@ -1,10 +1,11 @@
 import os
+import logging
+import os
 import secrets
 from enum import Enum
 from typing import List, Optional, Dict
 from urllib.parse import urlparse
 import ipaddress
-
 from gpustack_runtime.detector import (
     manufacturer_to_backend,
     available_manufacturers,
@@ -235,7 +236,7 @@ class Config(WorkerConfig, BaseSettings):
                     if len(addr) > 0 and ipaddress.ip_address(addr):
                         self.advertise_address = addr
                 except Exception:
-                    pass
+                    logging.exception("Failed to parse advertise address from file")
 
         if (
             self._is_worker()

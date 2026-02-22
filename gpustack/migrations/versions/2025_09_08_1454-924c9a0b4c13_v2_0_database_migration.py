@@ -95,10 +95,17 @@ def upgrade() -> None:
     if should_create_cluster:
         # create default cluster when embedded worker is enabled
         # state == 3 means PROVISIONED and READY
-        op.execute(f"""
-            INSERT INTO clusters (name, description, provider, state, hashed_suffix, registration_token, created_at, updated_at)
-            VALUES ('Default Cluster', 'The default cluster for GPUStack', 'Docker', 'READY', '{secrets.token_hex(6)}', '', {utc_now_sql_literal()}, {utc_now_sql_literal()})
-        """)
+        op.execute(
+            sa.text("""
+                INSERT INTO clusters (name, description, provider, state, hashed_suffix, registration_token, created_at, updated_at)
+                VALUES ('Default Cluster', 'The default cluster for GPUStack', 'Docker', 'READY', :hashed_suffix, '', :created_at, :updated_at)
+            """),
+            {
+                'hashed_suffix': secrets.token_hex(6),
+                'created_at': utc_now_sql_literal(),
+                'updated_at': utc_now_sql_literal()
+            }
+        )
 
     op.create_table(
         'worker_pools',
@@ -188,11 +195,17 @@ def upgrade() -> None:
 
     if should_create_cluster:
         # create default cluster system user legacy worker user when embedded worker is enabled
-        op.execute(f"""
-            INSERT INTO users (username, is_admin, require_password_change, hashed_password, is_system, role, cluster_id, created_at, updated_at)
-            VALUES
-                ('system/cluster-1', false, false, '', true, 'Cluster', (SELECT max(id) FROM clusters), {utc_now_sql_literal()}, {utc_now_sql_literal()})
-        """)
+        op.execute(
+            sa.text("""
+                INSERT INTO users (username, is_admin, require_password_change, hashed_password, is_system, role, cluster_id, created_at, updated_at)
+                VALUES
+                    ('system/cluster-1', false, false, '', true, 'Cluster', (SELECT max(id) FROM clusters), :created_at, :updated_at)
+            """),
+            {
+                'created_at': utc_now_sql_literal(),
+                'updated_at': utc_now_sql_literal()
+            }
+        )
     with op.batch_alter_table('api_keys', schema=None) as batch_op:
         batch_op.drop_constraint('uix_name_user_id', type_='unique')
         batch_op.create_unique_constraint('uix_user_id_name', ['user_id', 'name'])
@@ -253,13 +266,14 @@ def upgrade() -> None:
             new_enum_str = "enum('" + "','".join(new_values) + "')"
 
             # Construct new ALTER TABLE statement
-            alter_sql = f"""
-                ALTER TABLE workers 
-                MODIFY COLUMN state {new_enum_str};
-            """
-
             # Execute modification
-            conn.execute(sa.text(alter_sql))
+            conn.execute(
+                sa.text("""
+                    ALTER TABLE workers 
+                    MODIFY COLUMN state enum(:new_enum_values);
+                """),
+                {'new_enum_values': ','.join(f"'{v}'" for v in new_values)}
+            )
 
 def downgrade() -> None:
     drop_view_stmt = worker_after_drop_view_stmt_sqlite
@@ -329,10 +343,12 @@ def downgrade() -> None:
     conn = op.get_bind()
     if conn.dialect.name == "postgresql":
         op.execute("DROP TYPE credentialtype;")
-        # update state to NOT_READY if it is in provisioning related state
-        op.execute(f"""
-            UPDATE workers SET state = 'NOT_READY' WHERE state IN ({','.join(repr(v) for v in WORKER_STATE_ADDITIONAL_VALUES)});
-        """)
+
+        placeholders = ','.join(['%s'] * len(WORKER_STATE_ADDITIONAL_VALUES))
+        op.execute(
+            f"UPDATE workers SET state = 'NOT_READY' WHERE state IN ({placeholders})",
+            list(WORKER_STATE_ADDITIONAL_VALUES)
+        )
         op.execute("CREATE TYPE workerstateenumtmp AS ENUM ('NOT_READY', 'READY', 'UNREACHABLE');")
         op.execute("ALTER TABLE workers ALTER COLUMN state TYPE workerstateenumtmp USING state::text::workerstateenumtmp;")
         op.execute("DROP TYPE workerstateenum;")
