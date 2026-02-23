@@ -176,7 +176,7 @@ def apply_runtime_updates(
     for url in urls:
         try:
             headers = {"Authorization": f"Bearer {api_key}"} if api_key else None
-            resp = requests.put(url, json=payload, headers=headers)
+            resp = requests.put(url, json=payload, headers=headers, timeout=30)
             if resp.status_code == 200:
                 logger.info(f"Applied runtime config via {url}")
             else:

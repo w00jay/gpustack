@@ -56,7 +56,7 @@ def init_model_catalog(model_catalog_file: Optional[str] = None):
         raw_data = None
         parsed_url = urlparse(model_catalog_file)
         if parsed_url.scheme in ("http", "https"):
-            response = requests.get(model_catalog_file)
+            response = requests.get(model_catalog_file, timeout=30)
             response.raise_for_status()
             raw_data = yaml.safe_load(response.text)
         else:

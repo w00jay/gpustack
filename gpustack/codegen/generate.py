@@ -21,7 +21,7 @@ def main():
         ]
     )
 
-    env = Environment(loader=FileSystemLoader(cfg.template_dir), auto_reload=True)
+    env = Environment(autoescape=True, loader=FileSystemLoader(cfg.template_dir), auto_reload=True)
     env.filters["to_snake_case"] = to_snake_case
     env.filters["to_plural"] = to_plural
     env.filters["to_underscore_plural"] = to_underscore_plural

@@ -1,4 +1,8 @@
+import logging
+
 from starlette.types import ASGIApp, Receive, Scope, Send
+
+logger = logging.getLogger(__name__)
 
 
 class ForwardedHostPortMiddleware:
@@ -38,6 +42,6 @@ class ForwardedHostPortMiddleware:
                     else:
                         server[0] = host_str
                 except Exception:
-                    pass
+                    logger.exception("Failed to parse X-Forwarded-Host header")
                 scope["server"] = tuple(server)
         await self.app(scope, receive, send)

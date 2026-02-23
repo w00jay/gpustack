@@ -708,6 +708,6 @@ def has_diffusers_model_index(
                 or "<unknown>"
             )
             logger.error(f"Failed to check model_index.json for {source_key}: {e}")
-        except Exception:
-            pass
+        except Exception as inner_e:
+            logger.error(f"Failed to log error for model_index.json check: {inner_e}")
         return False

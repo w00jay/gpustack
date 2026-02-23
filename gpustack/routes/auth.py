@@ -302,7 +302,7 @@ async def saml_logout_callback(request: Request):
         auth = await init_saml_auth(request)
         auth.process_slo(False)
     except Exception:
-        pass
+        logging.exception("Failed to process SAML logout")
     response = RedirectResponse(url="/")
     response.delete_cookie(key=SESSION_COOKIE_NAME)
     response.delete_cookie(key=SSO_LOGIN_COOKIE_NAME)
